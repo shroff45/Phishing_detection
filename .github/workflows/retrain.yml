@@ -38,17 +38,24 @@ jobs:
             echo "model_updated=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Commit updated model
+      - name: Create PR with updated model
         if: steps.check_model.outputs.model_updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          BRANCH="auto-retrain/$(date +%Y-%m-%d)"
           git config user.name "PhishGuard Bot"
           git config user.email "bot@phishguard.dev"
+          git checkout -b "$BRANCH"
           git add extension/models/url_classifier.onnx
           git add backend/models/url_classifier.onnx
           git add ml-training/reports/
           git add ml-training/retrain_logs/
           git commit -m "chore: auto-retrain model $(date +%Y-%m-%d)"
-          git push
+          git push origin "$BRANCH"
+          gh pr create --title "chore: auto-retrain model $(date +%Y-%m-%d)" \
+            --body "Automated model retrain. Review accuracy metrics before merging." \
+            --base main --head "$BRANCH"
 
       - name: Upload training reports
         uses: actions/upload-artifact@v4

@@ -38,7 +38,19 @@ async function loadModel() {
 loadModel();
 
 // ── Constants ─────────────────────────────────────────────────────────────
-const BACKEND_URL = "http://localhost:8000";
+let BACKEND_URL = "http://localhost:8000";
+
+// Load backend URL from user settings if configured
+async function getBackendUrl() {
+  try {
+    const { settings } = await chrome.storage.local.get("settings");
+    if (settings?.backendUrl) {
+      BACKEND_URL = settings.backendUrl;
+    }
+  } catch (e) {}
+  return BACKEND_URL;
+}
+getBackendUrl();
 
 const PHISH_KEYWORDS = [
   "login", "signin", "sign-in", "verify", "account",
@@ -452,6 +464,7 @@ async function analyzeUrl(tabId, url) {
  * Escalate to backend with optional screenshot for visual analysis.
  */
 async function escalateToBackend(tabId, url, clientScore) {
+  const backendUrl = await getBackendUrl();
   let screenshotBase64 = null;
 
   // Try to capture screenshot for visual analysis
@@ -471,7 +484,7 @@ async function escalateToBackend(tabId, url, clientScore) {
     screenshot_base64: screenshotBase64,
   };
 
-  const response = await fetch(`${BACKEND_URL}/api/v1/analyze/full`, {
+  const response = await fetch(`${backendUrl}/api/v1/analyze/full`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -574,11 +587,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function syncThreatFeed() {
   try {
+    const backendUrl = await getBackendUrl();
     // First trigger backend to update its feeds
-    await fetch(`${BACKEND_URL}/api/v1/feed/update`, { method: "POST" });
+    await fetch(`${backendUrl}/api/v1/feed/update`, { method: "POST" });
 
     // Then fetch the generated rules
-    const response = await fetch(`${BACKEND_URL}/api/v1/feed/rules`);
+    const response = await fetch(`${backendUrl}/api/v1/feed/rules`);
     if (!response.ok) return;
 
     const data = await response.json();

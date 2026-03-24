@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # Server
     HOST: str = Field(default="0.0.0.0")
     PORT: int = Field(default=8000)
-    DEBUG: bool = Field(default=True)
+    DEBUG: bool = Field(default=False)
 
     # Redis (optional — server works fine without it)
     REDIS_URL: str = Field(default="redis://localhost:6379/0")
@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Threat intelligence API keys (optional — enhances detection)
     PHISHTANK_API_KEY: str = Field(default="")
     VIRUSTOTAL_API_KEY: str = Field(default="")
+    GOOGLE_SAFE_BROWSING_KEY: str = Field(default="")
+
+    # Admin API key for protected endpoints
+    ADMIN_API_KEY: str = Field(default="")
 
     # Rate limiting
     RATE_LIMIT: str = Field(default="100/minute")

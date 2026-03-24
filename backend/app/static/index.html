@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard — Phishing Detection Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-card: #1a2035;
+      --border: #1e293b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --safe-green: #10b981;
+      --warning-amber: #f59e0b;
+      --danger-red: #ef4444;
+      --gradient-safe: linear-gradient(135deg, #064e3b, #065f46);
+      --gradient-warning: linear-gradient(135deg, #78350f, #92400e);
+      --gradient-danger: linear-gradient(135deg, #7f1d1d, #991b1b);
+      --gradient-neutral: linear-gradient(135deg, #1e293b, #334155);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(59,130,246,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(6,182,212,0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 80%, rgba(139,92,246,0.05) 0%, transparent 50%);
+      z-index: -1;
+      animation: bgShift 15s ease-in-out infinite alternate;
+    }
+
+    @keyframes bgShift {
+      0% { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .shield-icon {
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 8px 32px rgba(59,130,246,0.3);
+    }
+
+    .header h1 {
+      font-size: 36px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #f8fafc, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 12px;
+      background: rgba(16,185,129,0.15);
+      color: var(--safe-green);
+      border: 1px solid rgba(16,185,129,0.3);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--safe-green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* URL Input Section */
+    .scan-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      margin-bottom: 32px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+    }
+
+    .scan-section h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .scan-section .subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 12px;
+    }
+
+    .input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .input-wrap .icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px;
+      color: var(--text-muted);
+    }
+
+    .input-wrap input {
+      width: 100%;
+      padding: 14px 16px 14px 46px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-size: 15px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrap input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+    }
+
+    .input-wrap input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-scan {
+      padding: 14px 28px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-scan:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(59,130,246,0.4);
+    }
+
+    .btn-scan:active {
+      transform: translateY(0);
+    }
+
+    .btn-scan:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Loading spinner */
+    .loading-inline {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .loading-inline.show { display: flex; }
+
+    .spinner-sm {
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent-blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result Card */
+    .result-card {
+      display: none;
+      border-radius: 20px;
+      padding: 32px;
+      margin-bottom: 32px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+      animation: slideUp 0.4s ease-out;
+    }
+
+    .result-card.show { display: block; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-card.safe {
+      background: var(--gradient-safe);
+      border: 1px solid var(--safe-green);
+    }
+    .result-card.suspicious {
+      background: var(--gradient-warning);
+      border: 1px solid var(--warning-amber);
+    }
+    .result-card.phishing {
+      background: var(--gradient-danger);
+      border: 1px solid var(--danger-red);
+    }
+    .result-card.unknown {
+      background: var(--gradient-neutral);
+      border: 1px solid var(--text-muted);
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .result-icon {
+      font-size: 48px;
+      line-height: 1;
+    }
+
+    .result-title {
+      font-size: 28px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .result-subtitle {
+      font-size: 14px;
+      color: rgba(255,255,255,0.7);
+      margin-top: 2px;
+    }
+
+    /* Score bar */
+    .score-section {
+      margin: 20px 0;
+    }
+
+    .score-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 6px;
+    }
+
+    .score-bar {
+      height: 10px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 0.8s ease;
+    }
+
+    .score-fill.safe { background: var(--safe-green); }
+    .score-fill.suspicious { background: var(--warning-amber); }
+    .score-fill.phishing { background: var(--danger-red); }
+
+    /* Reasons list */
+    .reasons {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .reasons h3 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 10px;
+    }
+
+    .reason-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 14px;
+      padding: 6px 0;
+      color: rgba(255,255,255,0.85);
+    }
+
+    .reason-item .dot {
+      margin-top: 6px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.4);
+      flex-shrink: 0;
+    }
+
+    .url-scanned {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+      word-break: break-all;
+    }
+
+    /* Quick test links */
+    .quick-tests {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+    }
+
+    .quick-tests h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .quick-tests .subtitle {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    .test-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .test-btn {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+    }
+
+    .test-btn:hover {
+      background: rgba(59,130,246,0.1);
+      border-color: var(--accent-blue);
+    }
+
+    .test-btn .label {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .test-btn .url {
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Threat feed details */
+    .threat-details {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+
+    .threat-details .detail-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 4px 0;
+    }
+
+    .threat-details .detail-label { color: rgba(255,255,255,0.5); }
+    .threat-details .detail-value { color: rgba(255,255,255,0.85); font-weight: 500; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .input-group { flex-direction: column; }
+      .test-grid { grid-template-columns: 1fr; }
+      .header h1 { font-size: 28px; }
+      .container { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <div class="shield-icon">🛡️</div>
+      <h1>PhishGuard</h1>
+    </div>
+    <p>AI-powered real-time phishing detection with visual similarity analysis</p>
+    <div class="status-badge" id="serverStatus">
+      <span class="status-dot"></span>
+      <span>Backend Connected</span>
+    </div>
+  </div>
+
+  <!-- Scan Section -->
+  <div class="scan-section">
+    <h2>Scan a URL</h2>
+    <p class="subtitle">Enter any URL to check if it's a phishing attempt</p>
+    <div class="input-group">
+      <div class="input-wrap">
+        <span class="icon">🔗</span>
+        <input type="text" id="urlInput" placeholder="https://example.com/login" autocomplete="off" spellcheck="false">
+      </div>
+      <button class="btn-scan" id="btnScan" onclick="scanUrl()">Analyze</button>
+    </div>
+    <div class="loading-inline" id="loadingIndicator">
+      <div class="spinner-sm"></div>
+      <span>Analyzing URL with ML model and threat feeds...</span>
+    </div>
+  </div>
+
+  <!-- Result Card (initially hidden) -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header">
+      <div class="result-icon" id="resultIcon">🔍</div>
+      <div>
+        <div class="result-title" id="resultTitle">Analyzing</div>
+        <div class="result-subtitle" id="resultSubtitle"></div>
+      </div>
+    </div>
+
+    <div class="score-section">
+      <div class="score-label">
+        <span>Threat Score</span>
+        <span id="scoreValue">0%</span>
+      </div>
+      <div class="score-bar">
+        <div class="score-fill" id="scoreFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="threat-details" id="threatDetails"></div>
+
+    <div class="reasons" id="reasonsSection" style="display:none;">
+      <h3>Analysis Details</h3>
+      <div id="reasonsList"></div>
+    </div>
+
+    <div class="url-scanned" id="urlScanned"></div>
+  </div>
+
+  <!-- Quick Test Links -->
+  <div class="quick-tests">
+    <h3>Quick Test URLs</h3>
+    <p class="subtitle">Click to scan example URLs</p>
+    <div class="test-grid">
+      <button class="test-btn" onclick="testUrl('https://www.google.com')">
+        <div class="label">✅ Google (Safe)</div>
+        <div class="url">https://www.google.com</div>
+      </button>
+      <button class="test-btn" onclick="testUrl('https://www.github.com')">
+        <div class="label">✅ GitHub (Safe)</div>
+        <div class="url">https://www.github.com</div>
+      </button>
+      <button class="test-btn" onclick="testUrl('http://192.168.1.1/login/verify-account.php')">
+        <div class="label">🔴 Suspicious IP Login</div>
+        <div class="url">http://192.168.1.1/login/verify...</div>
+      </button>
+      <button class="test-btn" onclick="testUrl('http://paypa1-secure-login.xyz/account/verify/password?user=admin&token=abc123')">
+        <div class="label">🔴 Fake PayPal</div>
+        <div class="url">paypa1-secure-login.xyz/account...</div>
+      </button>
+      <button class="test-btn" onclick="testUrl('https://bit.ly/suspicious-link')">
+        <div class="label">⚠️ URL Shortener</div>
+        <div class="url">https://bit.ly/suspicious-link</div>
+      </button>
+      <button class="test-btn" onclick="testUrl('http://xn--googl-fsa.com/signin')">
+        <div class="label">🔴 Punycode Domain</div>
+        <div class="url">xn--googl-fsa.com/signin</div>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const BACKEND = "http://localhost:8000";
+
+  // Check backend health on page load
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${BACKEND}/health`);
+      const data = await r.json();
+      document.getElementById("serverStatus").innerHTML =
+        '<span class="status-dot"></span><span>Backend Connected — ' +
+        data.services.feed_stats.total_rules + ' rules loaded</span>';
+    } catch {
+      const badge = document.getElementById("serverStatus");
+      badge.style.background = "rgba(239,68,68,0.15)";
+      badge.style.color = "#ef4444";
+      badge.style.borderColor = "rgba(239,68,68,0.3)";
+      badge.innerHTML = '<span class="status-dot" style="background:#ef4444"></span><span>Backend Offline</span>';
+    }
+  }
+  checkHealth();
+
+  // Enter key triggers scan
+  document.getElementById("urlInput").addEventListener("keypress", (e) => {
+    if (e.key === "Enter") scanUrl();
+  });
+
+  function testUrl(url) {
+    document.getElementById("urlInput").value = url;
+    scanUrl();
+  }
+
+  async function scanUrl() {
+    const input = document.getElementById("urlInput").value.trim();
+    if (!input) return;
+
+    // Add protocol if missing
+    let url = input;
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      url = "https://" + url;
+    }
+
+    const btn = document.getElementById("btnScan");
+    const loading = document.getElementById("loadingIndicator");
+    const resultCard = document.getElementById("resultCard");
+
+    btn.disabled = true;
+    loading.classList.add("show");
+    resultCard.classList.remove("show");
+
+    try {
+      const response = await fetch(`${BACKEND}/api/v1/analyze/quick`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url, client_score: 0.5 }),
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const data = await response.json();
+      displayResult(data);
+    } catch (err) {
+      displayError(err.message);
+    } finally {
+      btn.disabled = false;
+      loading.classList.remove("show");
+    }
+  }
+
+  function displayResult(data) {
+    const card = document.getElementById("resultCard");
+    const icon = document.getElementById("resultIcon");
+    const title = document.getElementById("resultTitle");
+    const subtitle = document.getElementById("resultSubtitle");
+    const scoreValue = document.getElementById("scoreValue");
+    const scoreFill = document.getElementById("scoreFill");
+    const reasonsSection = document.getElementById("reasonsSection");
+    const reasonsList = document.getElementById("reasonsList");
+    const threatDetails = document.getElementById("threatDetails");
+    const urlScanned = document.getElementById("urlScanned");
+
+    const verdict = data.verdict || "unknown";
+    const score = data.score || 0;
+
+    // Update card class
+    card.className = "result-card show " + verdict;
+
+    // Update icon + title
+    const icons = { safe: "✅", suspicious: "⚠️", phishing: "🚨", unknown: "❓" };
+    const titles = { safe: "SAFE", suspicious: "SUSPICIOUS", phishing: "PHISHING DETECTED", unknown: "UNKNOWN" };
+    const subtitles = {
+      safe: "This URL appears to be legitimate",
+      suspicious: "This URL shows signs of potential phishing",
+      phishing: "WARNING — This URL is likely a phishing attempt!",
+      unknown: "Unable to determine the safety of this URL"
+    };
+
+    icon.textContent = icons[verdict] || "❓";
+    title.textContent = titles[verdict] || "UNKNOWN";
+    subtitle.textContent = subtitles[verdict] || "";
+
+    // Score
+    const pct = Math.round(score * 100);
+    scoreValue.textContent = pct + "%";
+    scoreFill.className = "score-fill " + verdict;
+    scoreFill.style.width = pct + "%";
+
+    // Threat feed details
+    const tf = data.threat_feed || {};
+    threatDetails.innerHTML = `
+      <div class="detail-row">
+        <span class="detail-label">Known Threat</span>
+        <span class="detail-value">${tf.is_known_threat ? "Yes ⚠️" : "No"}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Source</span>
+        <span class="detail-value">${tf.source || "N/A"}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Verdict</span>
+        <span class="detail-value">${verdict.toUpperCase()}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Score</span>
+        <span class="detail-value">${score.toFixed(4)}</span>
+      </div>
+    `;
+
+    // URL scanned
+    urlScanned.textContent = "Scanned: " + data.url;
+
+    // Reasons (if available)
+    if (data.reasons && data.reasons.length > 0) {
+      reasonsSection.style.display = "block";
+      reasonsList.innerHTML = data.reasons.map(r =>
+        `<div class="reason-item"><span class="dot"></span><span>${r}</span></div>`
+      ).join("");
+    } else {
+      reasonsSection.style.display = "none";
+    }
+
+    card.classList.add("show");
+  }
+
+  function displayError(message) {
+    const card = document.getElementById("resultCard");
+    card.className = "result-card show unknown";
+    document.getElementById("resultIcon").textContent = "❌";
+    document.getElementById("resultTitle").textContent = "ERROR";
+    document.getElementById("resultSubtitle").textContent = message;
+    document.getElementById("scoreValue").textContent = "—";
+    document.getElementById("scoreFill").style.width = "0%";
+    document.getElementById("threatDetails").innerHTML = "";
+    document.getElementById("reasonsSection").style.display = "none";
+    document.getElementById("urlScanned").textContent = "";
+    card.classList.add("show");
+  }
+</script>
+
+</body>
+</html>

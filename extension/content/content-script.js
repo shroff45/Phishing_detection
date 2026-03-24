@@ -14,8 +14,9 @@
 (function () {
   "use strict";
 
-  if (window.__phishguard_loaded) return;
-  window.__phishguard_loaded = true;
+  const _pg = Symbol.for("__pg_" + chrome.runtime.id);
+  if (window[_pg]) return;
+  window[_pg] = true;
 
   const signals = {
     // BitB detection

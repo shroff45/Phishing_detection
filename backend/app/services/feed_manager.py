@@ -52,7 +52,7 @@ async def _fetch_openphish() -> set:
                     try:
                         hostname = urlparse(line).hostname
                         if hostname: domains.add(hostname.lower())
-                    except: pass
+                    except (ValueError, AttributeError): pass
                 if len(domains) >= MAX_URLS_PER_SOURCE: break
         logger.info("feed_fetched", source="openphish", count=len(domains))
     except Exception as e:
@@ -73,7 +73,7 @@ async def _fetch_phishtank() -> set:
                     try:
                         hostname = urlparse(row[1]).hostname
                         if hostname: domains.add(hostname.lower())
-                    except: pass
+                    except (ValueError, AttributeError): pass
                 if len(domains) >= MAX_URLS_PER_SOURCE: break
         logger.info("feed_fetched", source="phishtank", count=len(domains))
     except Exception as e:
@@ -109,7 +109,7 @@ async def _fetch_urlhaus() -> set:
                     try:
                         hostname = urlparse(line).hostname
                         if hostname: domains.add(hostname.lower())
-                    except: pass
+                    except (ValueError, AttributeError): pass
                 if len(domains) >= MAX_URLS_PER_SOURCE: break
         logger.info("feed_fetched", source="urlhaus", count=len(domains))
     except Exception as e:

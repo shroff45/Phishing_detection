@@ -58,9 +58,7 @@
       "resources": [
         "lib/ort-wasm.wasm",
         "lib/ort-wasm-simd.wasm",
-        "models/model.onnx",
-        "blocked.html",
-        "icons/*"
+        "blocked.html"
       ],
       "matches": ["<all_urls>"]
     }

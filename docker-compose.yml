@@ -14,7 +14,7 @@ services:
       - HOST=0.0.0.0
       - PORT=8000
       - DEBUG=false
-      - REDIS_URL=redis://redis:6379/0
+      - REDIS_URL=redis://:phishguard_redis_secret@redis:6379/0
     depends_on:
       redis:
         condition: service_healthy
@@ -23,13 +23,12 @@ services:
   redis:
     image: redis:7-alpine
     container_name: phishguard-redis
-    ports:
-      - "6379:6379"
+    command: redis-server --requirepass phishguard_redis_secret
     volumes:
       - redis_data:/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "phishguard_redis_secret", "ping"]
       interval: 10s
       timeout: 5s
       retries: 3

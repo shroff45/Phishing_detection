@@ -3,16 +3,24 @@ PhishGuard Backend — FastAPI Application
 ─────────────────────────────────────────
 """
 import base64
+import os
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
 import structlog
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.requests import Request
+
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 # App services
 from app.config import settings
@@ -35,6 +43,14 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# Rate Limiting
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
+
 # Privacy Middleware (Phase 8)
 try:
     from app.middleware.privacy import PrivacyMiddleware
@@ -43,14 +59,26 @@ try:
 except ImportError:
     logger.debug("privacy_middleware_not_found")
 
-# CORS
+# CORS — restricted to extension and local dev
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=["chrome-extension://*", "http://localhost:3000"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+# Serve static dashboard
+STATIC_DIR = Path(__file__).parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+@app.get("/", include_in_schema=False)
+async def serve_dashboard():
+    index_path = STATIC_DIR / "index.html"
+    if index_path.exists():
+        return FileResponse(str(index_path))
+    return JSONResponse({"message": "PhishGuard API — visit /docs for API documentation"})
 
 class QuickCheckRequest(BaseModel):
     url: str
@@ -75,42 +103,49 @@ async def health_check():
     }
 
 @app.post("/api/v1/analyze/quick")
-async def analyze_quick(request: QuickCheckRequest):
+@limiter.limit("30/minute")
+async def analyze_quick(request: Request, body: QuickCheckRequest):
     try:
-        threat_result = await check_threat_feeds(request.url)
-        parsed = urlparse(request.url)
+        threat_result = await check_threat_feeds(body.url)
+        parsed = urlparse(body.url)
         domain = parsed.netloc or ""
         if feed_manager.is_domain_blocked(domain):
             threat_result["is_known_threat"] = True
             threat_result["source"] = "phishguard_feed"
-        
-        meta = compute_meta_score(url=request.url, client_score=request.client_score, threat_feed_result=threat_result)
-        return {"url": request.url, "verdict": meta["verdict"], "score": meta["final_score"], "threat_feed": threat_result}
+
+        meta = compute_meta_score(url=body.url, client_score=body.client_score, threat_feed_result=threat_result)
+        return {"url": body.url, "verdict": meta["verdict"], "score": meta["final_score"], "threat_feed": threat_result}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error("analysis_failed", endpoint="quick", error=str(e))
+        raise HTTPException(status_code=500, detail="Internal analysis error")
 
 @app.post("/api/v1/analyze/full")
-async def analyze_full(request: FullAnalysisRequest):
+@limiter.limit("30/minute")
+async def analyze_full(request: Request, body: FullAnalysisRequest):
     try:
-        threat_result = await check_threat_feeds(request.url)
-        parsed = urlparse(request.url)
+        threat_result = await check_threat_feeds(body.url)
+        parsed = urlparse(body.url)
         domain = parsed.netloc or ""
         if feed_manager.is_domain_blocked(domain):
             threat_result["is_known_threat"] = True
 
         visual_result = None
-        if request.screenshot_base64:
-            b64_data = request.screenshot_base64
+        if body.screenshot_base64:
+            b64_data = body.screenshot_base64
             if "," in b64_data: b64_data = b64_data.split(",", 1)[1]
             visual_result = await visual_analyzer.analyze_screenshot(base64.b64decode(b64_data), domain)
 
-        meta = compute_meta_score(url=request.url, client_score=request.client_score, threat_feed_result=threat_result, visual_result=visual_result)
-        return {"url": request.url, "verdict": meta["verdict"], "score": meta["final_score"], "visual_analysis": visual_result}
+        meta = compute_meta_score(url=body.url, client_score=body.client_score, threat_feed_result=threat_result, visual_result=visual_result)
+        return {"url": body.url, "verdict": meta["verdict"], "score": meta["final_score"], "visual_analysis": visual_result}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error("analysis_failed", endpoint="full", error=str(e))
+        raise HTTPException(status_code=500, detail="Internal analysis error")
 
 @app.post("/api/v1/feed/update")
-async def update_feeds():
+@limiter.limit("5/minute")
+async def update_feeds(request: Request, x_api_key: Optional[str] = Header(None)):
+    if settings.ADMIN_API_KEY and x_api_key != settings.ADMIN_API_KEY:
+        raise HTTPException(status_code=403, detail="Invalid or missing API key")
     stats = await feed_manager.update_feeds()
     return {"success": True, "stats": stats}
 
@@ -120,8 +155,10 @@ async def get_feed_rules(limit: int = 5000, offset: int = 0):
 
 @app.on_event("startup")
 async def startup_event():
-    try: await feed_manager.update_feeds()
-    except: pass
+    try:
+        await feed_manager.update_feeds()
+    except Exception:
+        logger.warning("startup_feed_update_failed")
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, reload=settings.DEBUG)
